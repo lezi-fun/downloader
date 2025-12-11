@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>多线程URL下载器</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1><i class="fas fa-download"></i> 多线程URL下载器</h1>
+            <p class="subtitle">高效的多线程文件下载工具，支持自定义线程数</p>
+        </header>
+
+        <main class="main-content">
+            <div class="card">
+                <div class="card-header">
+                    <h2><i class="fas fa-cog"></i> 下载设置</h2>
+                </div>
+                <div class="card-body">
+                    <div class="form-group">
+                        <label for="urlInput"><i class="fas fa-link"></i> 下载URL:</label>
+                        <input type="url" id="urlInput" placeholder="https://example.com/file.zip" required>
+                        <div class="example-urls">
+                            <small>示例URL: 
+                                <span class="example-url" data-url="https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf">PDF文件</span> | 
+                                <span class="example-url" data-url="https://download.samplelib.com/mp4/sample-5s.mp4">视频文件</span> | 
+                                <span class="example-url" data-url="https://raw.githubusercontent.com/SheetJS/sheetjs/master/dist/xlsx.full.min.js">JS文件</span>
+                            </small>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="threadsInput"><i class="fas fa-microchip"></i> 线程数: <span id="threadsValue">4</span></label>
+                        <div class="slider-container">
+                            <input type="range" id="threadsInput" min="1" max="64" value="4">
+                            <div class="slider-ticks">
+                                <span>1</span><span>16</span><span>32</span><span>48</span><span>64</span>
+                            </div>
+                        </div>
+                        <div class="thread-info">
+                            <span class="thread-low"><i class="fas fa-battery-quarter"></i> 低并发</span>
+                            <span class="thread-high"><i class="fas fa-battery-full"></i> 高并发</span>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="headersPreset"><i class="fas fa-header"></i> 请求头预设:</label>
+                        <select id="headersPreset" class="headers-select">
+                            <option value="none">无预设（使用默认）</option>
+                            <option value="browser">模拟浏览器（Chrome Windows）</option>
+                            <option value="mobile">模拟手机（Chrome Android）</option>
+                            <option value="curl">模拟终端（curl）</option>
+                            <option value="custom">自定义请求头</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group" id="customHeadersGroup" style="display: none;">
+                        <label for="customHeaders"><i class="fas fa-edit"></i> 自定义请求头 (JSON格式):</label>
+                        <textarea id="customHeaders" class="headers-textarea" rows="4" placeholder='{
+  "User-Agent": "Mozilla/5.0...",
+  "Accept": "*/*",
+  "Referer": "https://example.com"
+}'></textarea>
+                        <small class="headers-hint">每行一个键值对，使用JSON格式</small>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="debugLogging">
+                            <i class="fas fa-bug"></i> 启用调试日志（显示详细请求信息）
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="enableLogDownload">
+                            <i class="fas fa-download"></i> 允许下载日志文件
+                        </label>
+                    </div>
+
+                    <div class="form-group">
+                        <button id="downloadBtn" class="btn-primary">
+                            <i class="fas fa-rocket"></i> 开始多线程下载
+                        </button>
+                        <button id="pauseBtn" class="btn-secondary" disabled>
+                            <i class="fas fa-pause"></i> 暂停
+                        </button>
+                        <button id="resetBtn" class="btn-secondary">
+                            <i class="fas fa-redo"></i> 重置
+                        </button>
+                        <button id="downloadLogBtn" class="btn-secondary" style="display: none;">
+                            <i class="fas fa-file-download"></i> 下载日志
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h2><i class="fas fa-chart-line"></i> 下载进度</h2>
+                </div>
+                <div class="card-body">
+                    <div class="progress-section">
+                        <div class="progress-info">
+                            <div class="progress-stats">
+                                <div class="stat">
+                                    <span class="stat-label">总进度</span>
+                                    <span class="stat-value" id="overallProgress">0%</span>
+                                </div>
+                                <div class="stat">
+                                    <span class="stat-label">下载速度</span>
+                                    <span class="stat-value" id="downloadSpeed">0 KB/s</span>
+                                </div>
+                                <div class="stat">
+                                    <span class="stat-label">已下载</span>
+                                    <span class="stat-value" id="downloadedSize">0 MB</span>
+                                </div>
+                                <div class="stat">
+                                    <span class="stat-label">剩余时间</span>
+                                    <span class="stat-value" id="timeRemaining">--:--</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="progress-bar-container">
+                            <div class="progress-bar" id="overallProgressBar">
+                                <div class="progress-fill" style="width: 0%"></div>
+                            </div>
+                            <div class="progress-labels">
+                                <span>0%</span>
+                                <span>100%</span>
+                            </div>
+                        </div>
+
+                        <div class="threads-progress">
+                            <h4><i class="fas fa-tasks"></i> 线程状态</h4>
+                            <div id="threadsContainer" class="threads-container">
+                                <!-- 线程进度条将在这里动态生成 -->
+                                <div class="thread-placeholder">
+                                    <p>下载开始后，这里将显示每个线程的进度</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h2><i class="fas fa-info-circle"></i> 下载信息</h2>
+                </div>
+                <div class="card-body">
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <div class="info-label"><i class="fas fa-globe"></i> 主机名</div>
+                            <div class="info-value" id="hostname">-</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label"><i class="fas fa-file"></i> 文件类型</div>
+                            <div class="info-value" id="fileType">-</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label"><i class="fas fa-weight-hanging"></i> 文件大小</div>
+                            <div class="info-value" id="fileSize">-</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label"><i class="fas fa-clock"></i> 开始时间</div>
+                            <div class="info-value" id="startTime">-</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label"><i class="fas fa-hourglass-half"></i> 持续时间</div>
+                            <div class="info-value" id="duration">-</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label"><i class="fas fa-check-circle"></i> 状态</div>
+                            <div class="info-value" id="status">等待开始</div>
+                        </div>
+                    </div>
+
+                    <div class="log-section">
+                        <h4><i class="fas fa-clipboard-list"></i> 操作日志</h4>
+                        <div id="logContainer" class="log-container">
+                            <div class="log-entry info">
+                                <span class="log-time">[14:24]</span>
+                                <span class="log-message">系统就绪，请输入URL并设置线程数</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <footer class="footer">
+            <p><i class="fas fa-lightbulb"></i> <strong>工作原理:</strong> 本工具将文件分割成多个部分，使用多个并发请求同时下载，最后在浏览器中合并。</p>
+            <p><i class="fas fa-exclamation-triangle"></i> <strong>注意:</strong> 由于浏览器CORS限制，某些网站可能无法直接下载。请确保目标URL支持跨域请求。</p>
+            <p class="copyright">© 2025 多线程下载器 | 使用纯JavaScript实现</p>
+        </footer>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
